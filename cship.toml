@@ -3,7 +3,7 @@
 [cship]
 lines = [
   "$starship_prompt",
-  "$cship.model $cship.cost $cship.context_bar $cship.usage_limits"
+  "$cship.model $cship.cost $cship.context_bar $custom.ctx_tokens $cship.usage_limits"
 ]
 
 [cship.model]

@@ -8,7 +8,7 @@ Claude Code 狀態列的個人設定備份與新電腦安裝步驟。
 
 ## 預覽
 
-第一行由 Starship 渲染（目錄、Git 分支、Node 版本），第二行是 cship 原生模組（模型、費用、Context 用量進度條、5h/7d API 用量）。
+第一行由 Starship 渲染（目錄、Git 分支、Node 版本），第二行是 cship 原生模組（模型、費用、Context 用量進度條、5h/7d API 用量），進度條後面另外接一個自訂模組顯示實際使用的 token 數（如 `109k/1M`）。
 
 ## 架構
 
@@ -20,6 +20,7 @@ Claude Code
             ├─ $cship.model         模型名稱（🤖 Sonnet 5）
             ├─ $cship.cost          本次 session 花費（💰 $0.00）
             ├─ $cship.context_bar   context 使用率條（CTX ░░░░░░░░░░ 0%）
+            ├─ $custom.ctx_tokens   Starship 自訂模組 → ctx-tokens.py，顯示已用 token 數（109k/1M）
             └─ $cship.usage_limits  5h / 7d 額度用量（⏰ 5h 17% (2h11m) 📅 7d 4% (2d5h)）
 ```
 
@@ -28,6 +29,8 @@ Claude Code
 | 檔案 | 對應實際路徑 | 說明 |
 |---|---|---|
 | `cship.toml` | `C:\Users\<user>\.config\cship.toml` | cship 主設定：模組樣式、警戒閾值、格式字串 |
+| `starship.toml` | `C:\Users\<user>\.config\starship.toml` | Starship 設定：定義 `custom.ctx_tokens` 模組（放在 `right_format`，第 1 行才不會重複出現） |
+| `ctx-tokens.py` | `C:\Users\<user>\.claude\scripts\ctx-tokens.py` | 從 session 紀錄檔讀出精確的 context token 數，供 `custom.ctx_tokens` 呼叫 |
 | `settings.snippet.json` | `~/.claude/settings.json` 的 `statusLine` 區塊 | 指定 Claude Code 呼叫 cship.exe |
 | `CHANGELOG.md` | — | 從舊版 context-bar.py 到 cship 的完整變更與排查紀錄 |
 | `POWERSHELL_SANDBOX_DIAGNOSTIC.md` | — | Codex 沙箱無法啟動商店版 PowerShell 7 的排查與修復 |
@@ -78,7 +81,7 @@ unzip -o /tmp/starship.zip starship.exe -d ~/.local/bin
 ~/.local/bin/starship.exe --version   # 確認可執行
 ```
 
-Starship 使用預設設定即可，不需要 `starship.toml`。
+Starship 的設定檔 `starship.toml` 在步驟 4 一起套用（只多了顯示 token 數的自訂模組，其餘維持預設）。
 
 ### 3. 安裝 cship
 
@@ -107,7 +110,14 @@ curl -fsSL "https://github.com/stephenleo/cship/releases/latest/download/cship-x
 
 此設定包含：
 - 第一行：`$starship_prompt` 完整 Starship passthrough
-- 第二行：模型（🤖）、費用（💰，$2 黃色警戒／$5 紅色）、CTX 進度條（40% 黃色／70% 紅色）、5h／7d API 用量（60% 黃色／80% 紅色）
+- 第二行：模型（🤖）、費用（💰，$2 黃色警戒／$5 紅色）、CTX 進度條（40% 黃色／70% 紅色）與已用 token 數、5h／7d API 用量（60% 黃色／80% 紅色）
+
+另外兩個檔案用來在 CTX 後面顯示 token 數（如 `CTX ██░░░░░░░░ 11% 109k/1M`）：
+
+- [`starship.toml`](./starship.toml) 複製到 `C:\Users\<使用者>\.config\starship.toml`，並把裡面的 `<YOUR_USERNAME>` 換成實際帳號。
+- [`ctx-tokens.py`](./ctx-tokens.py) 複製到 `C:\Users\<使用者>\.claude\scripts\ctx-tokens.py`（需要 Python 3.10+ 在 PATH 中）。
+
+> 為什麼要另外寫腳本：cship 的 `context_bar` 只有 `$value`（進度條 + 百分比），`context_window.used_tokens` 固定是 `28%(280k/1000k)`，接在一起百分比會重複；cship 傳給 Starship 的環境變數也只有百分比（`CSHIP_CONTEXT_PCT`），沒有 token 數。所以 `ctx-tokens.py` 用 `CSHIP_SESSION_ID` 找到 `~/.claude/projects/*/<session>.jsonl`，讀最後一則主對話回應的 `input + cache_creation + cache_read` tokens。只讀本機檔案，不呼叫 API，不耗用 token。
 
 ### 5. 寫入 `~/.claude/settings.json`
 
@@ -137,6 +147,8 @@ cship uninstall    # 移除執行檔並清掉 settings.json 設定
 ## 已知坑（詳見 CHANGELOG）
 
 - `[cship.context_bar]` 只設 `symbol` 不會顯示，必須同時設 `format = "[$symbol$value]($style)"`。
+- Starship 自訂模組在 Windows 用 `shell = ["cmd", "/C"]` 搭配含引號的路徑會沒有輸出；改成 `shell = ["python", "<腳本路徑>"]`（`command` 只會被送進 stdin，腳本會忽略它）。
+- 自訂模組如果放進 Starship 的 `format`（預設的 `$all` 會包含所有 custom 模組），會在第 1 行重複出現；放在 `right_format` 可以把它排除在 `$all` 之外，cship 第 2 行用 `$custom.ctx_tokens` 照樣能呼叫。
 - 手動用 stdin 測試 cship 輸出時，**不能用 PowerShell pipeline**（UTF-16 編碼會讓 cship 的 Rust JSON parser 直接失敗），要用 Git Bash 送純 UTF-8。
 - 若 starship 是後裝的，Claude Code 進程需要重新繼承含 starship 的 PATH，否則第 1 行會空白消失（見 CHANGELOG「starship passthrough 失效」條目）。
 - Windows 請使用 MSI 版 PowerShell 7，不要用商店版（MSIX），否則 Codex 沙箱會出現 `CreateProcessAsUserW failed: 5`（見 `POWERSHELL_SANDBOX_DIAGNOSTIC.md`）。

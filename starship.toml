@@ -1,0 +1,15 @@
+# Starship config used by cship (line 1 = $starship_prompt, line 2 uses $custom.ctx_tokens)
+command_timeout = 1000
+
+# Modules listed in right_format are excluded from $all, so ctx_tokens does not
+# show up on line 1; cship renders it on line 2 via $custom.ctx_tokens.
+right_format = "${custom.ctx_tokens}"
+
+[custom.ctx_tokens]
+# The script path is passed as the shell argument; `command` is only fed to
+# its stdin (ignored). Avoids cmd.exe quoting problems on Windows.
+command = "ctx"
+shell   = ["python", "C:/Users/<YOUR_USERNAME>/.claude/scripts/ctx-tokens.py"]
+when    = true
+format  = "[$output]($style)"
+style   = "fg:#7dcfff"
