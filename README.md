@@ -38,18 +38,44 @@ Herdr 的自訂版面與 mod（Git 面板、圖表、diff、Files 插入到對�
 
 ## 新電腦安裝步驟（Windows）
 
+> 先在 PowerShell 執行 `winget --version` 確認有沒有 winget；沒有的話，步驟 1、2 改用各自的「沒有 winget 時」做法（步驟 3 的 cship 本來就是手動下載）。
+
 ### 1. 安裝 Nerd Font 字型（狀態列圖示需要）
 
 ```powershell
 winget install DEVCOM.JetBrainsMonoNerdFont
 ```
 
-安裝後在 Windows Terminal 設定中選用該字型。
+**沒有 winget 時**（例如 Windows LTSC / IoT 版本沒有 Microsoft Store，也就沒有 winget），在 PowerShell 中從 GitHub 下載並安裝給目前使用者（不需系統管理員權限）：
+
+```powershell
+$d = "$env:TEMP\JetBrainsMono"
+Invoke-WebRequest "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip" -OutFile "$d.zip"
+Expand-Archive "$d.zip" $d -Force
+$fontDir = "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"
+New-Item -ItemType Directory -Force $fontDir | Out-Null
+$reg = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+Get-ChildItem $d -Filter 'JetBrainsMonoNerdFont-*.ttf' | ForEach-Object {
+  Copy-Item $_.FullName $fontDir -Force
+  New-ItemProperty -Path $reg -Name "$($_.BaseName) (TrueType)" -Value (Join-Path $fontDir $_.Name) -PropertyType String -Force | Out-Null
+}
+```
+
+安裝後在 Windows Terminal 設定中選用該字型（「JetBrainsMono Nerd Font」）。
 
 ### 2. 安裝 Starship（渲染第一行）
 
 ```powershell
 winget install Starship.Starship
+```
+
+**沒有 winget 時**，在 Git Bash 中從 GitHub releases 下載，放到和 cship 相同的 `~/.local/bin`（PATH 設定見步驟 3）：
+
+```bash
+mkdir -p ~/.local/bin
+curl -fsSL "https://github.com/starship/starship/releases/latest/download/starship-x86_64-pc-windows-msvc.zip" -o /tmp/starship.zip
+unzip -o /tmp/starship.zip starship.exe -d ~/.local/bin
+~/.local/bin/starship.exe --version   # 確認可執行
 ```
 
 Starship 使用預設設定即可，不需要 `starship.toml`。
