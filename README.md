@@ -119,6 +119,8 @@ cship uninstall    # 移除執行檔並清掉 settings.json 設定
 
 `context-bar.py`、`update-usage-cache.py`、`install.ps1` 為早期針對 Windows 修正編碼與錯誤處理的 Python 版狀態列工具（v1.0.1），已由 cship 取代，保留僅供參考。
 
+2026-12-03 另外更新了 `context-bar.py`，供仍在使用 Python 版的電腦使用：可解析任何模型 ID（如 Opus5.5、Sonnet4.5、Fable5.2，1M context 標示 `[1m]`）、改用 `used_percentage` / `current_usage` 計算 context（支援 1M）、優先使用 Claude Code 傳入的 `rate_limits`，並改為兩行顯示，第二行加上花費、經過時間與增刪行數。
+
 ## License
 
 本專案採用 [MIT License](LICENSE) 授權，歡迎自由使用、修改與散布。
